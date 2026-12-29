@@ -8,7 +8,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { config } from "./config.js";
 import { pool } from "./db.js";
-import { bucket, deleteStorageObjects, storage } from "./storage.js";
+import { bucket, deleteStorageObjects, ensureBucket, storage } from "./storage.js";
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -218,6 +218,7 @@ async function storeVersion({
       }
 
       uploadedPath = `${tenantId}/${sha256.slice(0, 2)}/${sha256}`;
+      await ensureBucket();
       const { error } = await storage.storage
         .from(bucket)
         .upload(uploadedPath, buffer, { contentType: mimeType, upsert: false });
