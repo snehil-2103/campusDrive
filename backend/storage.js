@@ -7,22 +7,34 @@ const missingStorageConfig = [
   !supabaseServiceRoleKey && "SUPABASE_SERVICE_ROLE_KEY",
 ].filter(Boolean);
 
-if (missingStorageConfig.length) {
-  throw new Error(
-    `Missing ${missingStorageConfig.join(" and ")}. Copy .env.example to .env and set your Supabase project URL and service-role key.`,
-  );
+let client = null;
+
+function getClient() {
+  if (missingStorageConfig.length) {
+    const error = new Error(
+      `Missing ${missingStorageConfig.join(" and ")}. Configure Supabase environment variables to enable file storage.`,
+    );
+    error.status = 503;
+    throw error;
+  }
+  if (!client) {
+    client = createClient(supabaseUrl, supabaseServiceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return client;
 }
 
-export const storage = createClient(
-  supabaseUrl,
-  supabaseServiceRoleKey,
-  { auth: { persistSession: false, autoRefreshToken: false } },
-);
+export const storage = {
+  get storage() {
+    return getClient().storage;
+  },
+};
 
 export const bucket = process.env.SUPABASE_STORAGE_BUCKET || "campusdrive-files";
 
 export async function deleteStorageObjects(paths) {
   if (!paths.length) return;
-  const { error } = await storage.storage.from(bucket).remove(paths);
+  const { error } = await getClient().storage.from(bucket).remove(paths);
   if (error) throw error;
 }
