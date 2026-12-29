@@ -1,6 +1,8 @@
 import "dotenv/config";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import multer from "multer";
@@ -19,9 +21,16 @@ if (!jwtSecret || jwtSecret.length < 32) {
   throw new Error("JWT_SECRET must contain at least 32 characters.");
 }
 
+const externalUrl = (process.env.RENDER_EXTERNAL_URL || "").replace(/\/$/, "");
+const frontendOrigin = (
+  process.env.FRONTEND_URL ||
+  externalUrl ||
+  "http://localhost:5173"
+).replace(/\/$/, "");
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:5173",
+    origin: frontendOrigin,
     credentials: true,
   }),
 );
@@ -680,10 +689,11 @@ app.post(
        values ($1, $2, $3, 'share', $4)`,
       [file.tenant_id, req.user.id, req.user.name, file.name],
     );
-    const apiUrl = (process.env.PUBLIC_API_URL || `http://localhost:${port}`).replace(
-      /\/$/,
-      "",
-    );
+    const apiUrl = (
+      process.env.PUBLIC_API_URL ||
+      externalUrl ||
+      `http://localhost:${port}`
+    ).replace(/\/$/, "");
     res.status(201).json({
       url: `${apiUrl}/s/${token}`,
       expiresAt: result.rows[0].expires_at,
@@ -788,6 +798,27 @@ app.get(
     res.send(Buffer.from(await data.arrayBuffer()));
   }),
 );
+
+const frontendDist = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "frontend",
+  "dist",
+);
+if (fs.existsSync(frontendDist)) {
+  app.use(express.static(frontendDist));
+  app.use((req, res, next) => {
+    if (
+      req.method === "GET" &&
+      !req.path.startsWith("/api/") &&
+      !req.path.startsWith("/s/") &&
+      req.path !== "/health"
+    ) {
+      return res.sendFile(path.join(frontendDist, "index.html"));
+    }
+    return next();
+  });
+}
 
 app.use((error, _req, res, _next) => {
   if (error instanceof multer.MulterError) {
