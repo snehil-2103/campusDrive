@@ -2,11 +2,13 @@ import pg from "pg";
 
 const { Pool } = pg;
 
+const databaseUrl = process.env.DATABASE_URL?.trim();
+
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL?.includes("localhost")
+  connectionString: databaseUrl,
+  ssl: databaseUrl?.includes("localhost")
     ? false
     : { rejectUnauthorized: false },
-  max: 10,
+  max: process.env.VERCEL ? 3 : 10,
   idleTimeoutMillis: 30_000,
 });

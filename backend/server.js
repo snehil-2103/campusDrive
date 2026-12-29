@@ -12,7 +12,7 @@ import { bucket, deleteStorageObjects, storage } from "./storage.js";
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
-const jwtSecret = process.env.JWT_SECRET;
+const jwtSecret = process.env.JWT_SECRET?.trim();
 const maxUploadBytes = config.tenantQuotaBytes;
 
 if (!jwtSecret || jwtSecret.length < 32) {
