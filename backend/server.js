@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { config } from "./config.js";
 import { pool } from "./db.js";
+import { ensureSchema } from "./initSchema.js";
 import { bucket, deleteStorageObjects, ensureBucket, storage } from "./storage.js";
 
 const app = express();
@@ -37,6 +38,10 @@ app.use(
   }),
 );
 app.use(express.json({ limit: "1mb" }));
+
+app.use(["/api", "/s"], (_req, _res, next) => {
+  ensureSchema().then(() => next(), next);
+});
 
 class HttpError extends Error {
   constructor(status, message, details) {
