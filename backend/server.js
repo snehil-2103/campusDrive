@@ -1,8 +1,6 @@
 import "dotenv/config";
 import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import multer from "multer";
@@ -21,10 +19,14 @@ if (!jwtSecret || jwtSecret.length < 32) {
   throw new Error("JWT_SECRET must contain at least 32 characters.");
 }
 
-const externalUrl = (process.env.RENDER_EXTERNAL_URL || "").replace(/\/$/, "");
+const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : "";
 const frontendOrigin = (
   process.env.FRONTEND_URL ||
-  externalUrl ||
+  vercelUrl ||
   "http://localhost:5173"
 ).replace(/\/$/, "");
 
@@ -691,7 +693,7 @@ app.post(
     );
     const apiUrl = (
       process.env.PUBLIC_API_URL ||
-      externalUrl ||
+      vercelUrl ||
       `http://localhost:${port}`
     ).replace(/\/$/, "");
     res.status(201).json({
@@ -799,27 +801,6 @@ app.get(
   }),
 );
 
-const frontendDist = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "frontend",
-  "dist",
-);
-if (fs.existsSync(frontendDist)) {
-  app.use(express.static(frontendDist));
-  app.use((req, res, next) => {
-    if (
-      req.method === "GET" &&
-      !req.path.startsWith("/api/") &&
-      !req.path.startsWith("/s/") &&
-      req.path !== "/health"
-    ) {
-      return res.sendFile(path.join(frontendDist, "index.html"));
-    }
-    return next();
-  });
-}
-
 app.use((error, _req, res, _next) => {
   if (error instanceof multer.MulterError) {
     const message =
@@ -836,6 +817,10 @@ app.use((error, _req, res, _next) => {
   });
 });
 
-app.listen(port, () => {
-  console.log(`CampusDrive API listening on port ${port}`);
-});
+export default app;
+
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`CampusDrive API listening on port ${port}`);
+  });
+}
